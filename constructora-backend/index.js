@@ -394,7 +394,77 @@ app.get("/reportes/auditoria", verificarToken, (req, res) => {
     return res.send(csv);
   });
 });
+// Ruta de métricas agregadas para los gráficos del Dashboard
+app.get("/reportes/metricas", verificarToken, (req, res) => {
+  // 1. Estados de obras (para la Dona)
+  const queryObras = `
+    SELECT COALESCE(NULLIF(estado, ''), 'Planificación') AS name, COUNT(*) AS value
+    FROM obras
+    GROUP BY name
+  `;
 
+  // 2. Stock actual vs Stock mínimo (para Barras Horizontales y KPI de Stock Crítico)
+  const queryStock = `
+    SELECT 
+      m.nombre AS name,
+      m.unidad_medida,
+      COALESCE(SUM(io.cantidad_disponible), 0) AS stock_actual,
+      COALESCE(m.stock_minimo_alerta, 0) AS stock_minimo
+    FROM materiales m
+    LEFT JOIN inventario_obra io ON m.id_material = io.id_material
+    GROUP BY m.id_material, m.nombre, m.unidad_medida, m.stock_minimo_alerta
+    ORDER BY stock_actual ASC
+  `;
+
+  // 3. Movimientos de Ingresos vs Egresos por obra (para Barras Agrupadas)
+  const queryMovimientos = `
+    SELECT 
+      o.nombre AS obra,
+      SUM(CASE WHEN mov.tipo_movimiento = 'INGRESO' THEN dm.cantidad ELSE 0 END) AS ingresos,
+      SUM(CASE WHEN mov.tipo_movimiento = 'EGRESO' THEN ABS(dm.cantidad) ELSE 0 END) AS egresos
+    FROM movimientos mov
+    JOIN detalle_movimientos dm ON mov.id_movimiento = dm.id_movimiento
+    JOIN obras o ON mov.id_obra = o.id_obra
+    GROUP BY o.id_obra, o.nombre
+    LIMIT 6
+  `;
+
+  // 4. Datos de obras para calcular barras de progreso
+  const queryAvance = `
+    SELECT id_obra, nombre, estado, fecha_inicio, fecha_fin_estimada
+    FROM obras
+    ORDER BY creado_en DESC
+    LIMIT 6
+  `;
+
+  conexion.query(queryObras, (err1, obrasPorEstado) => {
+    if (err1)
+      return res.status(500).json({ error: "Error en métricas de obras" });
+
+    conexion.query(queryStock, (err2, stockMateriales) => {
+      if (err2)
+        return res.status(500).json({ error: "Error en métricas de stock" });
+
+      conexion.query(queryMovimientos, (err3, movimientosPorObra) => {
+        if (err3) {
+          console.error("Error en movimientos:", err3.message);
+          movimientosPorObra = [];
+        }
+
+        conexion.query(queryAvance, (err4, avanceObras) => {
+          if (err4) avanceObras = [];
+
+          res.json({
+            obrasPorEstado,
+            stockMateriales,
+            movimientosPorObra,
+            avanceObras,
+          });
+        });
+      });
+    });
+  });
+});
 // ==========================================
 // 4. INICIAR EL SERVIDOR
 // ==========================================

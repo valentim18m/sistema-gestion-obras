@@ -3,7 +3,7 @@ import ModalInventario from "./ModalInventario";
 import ModalObra from "./ModalObra";
 import ModalDetalles from "./ModalDetalles";
 import PanelUsuarios from "./PanelUsuarios";
-
+import GraficosDashboard from "./GraficosDashboard";
 // --- ESTILOS INTEGRADOS (Actualizados con Buscador y Filtros) ---
 const styles = `
 .dashboard-container { min-height: 100vh; background-color: #f8fafc; font-family: 'Inter', sans-serif; }
@@ -135,6 +135,7 @@ export default function Dashboard({ usuario, onLogout }) {
         {vistaActiva === "obras" ? (
           <>
             <div className="stats-container">
+              <GraficosDashboard refreshTrigger={obras} />
               <div className="stat-card" style={{ borderLeftColor: "#3b82f6" }}>
                 <div className="stat-label">Total Proyectos</div>
                 <p className="stat-value">{obras.length}</p>
