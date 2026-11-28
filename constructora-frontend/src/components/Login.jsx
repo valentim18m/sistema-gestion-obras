@@ -1,13 +1,12 @@
 import { useState } from "react";
+import { toast } from "sonner";
 
 export default function Login({ onLoginSuccess, irARegistro }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError(null);
 
     try {
       const respuesta = await fetch("http://localhost:3000/login", {
@@ -18,15 +17,18 @@ export default function Login({ onLoginSuccess, irARegistro }) {
 
       const datos = await respuesta.json();
 
-      if (!respuesta.ok)
+      if (!respuesta.ok) {
         throw new Error(datos.error || "Error al iniciar sesión");
+      }
 
       localStorage.setItem("token", datos.token);
+      localStorage.setItem("usuario", JSON.stringify(datos.usuario));
+      toast.success(
+        `¡Bienvenido, ${datos.usuario.nombre_completo || "usuario"}!`,
+      );
       onLoginSuccess(datos.usuario);
-      localStorage.setItem("usuario", JSON.stringify(datos.usuario)); // <-- ¡Agrega esta línea!
-      onLogin(datos.usuario);
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     }
   };
 
@@ -34,8 +36,6 @@ export default function Login({ onLoginSuccess, irARegistro }) {
     <div style={styles.container}>
       <div style={styles.card}>
         <h2 style={styles.title}>Constructora - Acceso</h2>
-
-        {error && <p style={styles.error}>{error}</p>}
 
         <form onSubmit={handleSubmit} style={styles.form}>
           <div style={styles.inputGroup}>
@@ -124,14 +124,5 @@ const styles = {
     cursor: "pointer",
     textDecoration: "underline",
     fontSize: "0.9rem",
-  },
-  error: {
-    color: "#e74c3c",
-    backgroundColor: "#fadbd8",
-    padding: "10px",
-    borderRadius: "5px",
-    textAlign: "center",
-    fontSize: "0.9rem",
-    marginBottom: "15px",
   },
 };

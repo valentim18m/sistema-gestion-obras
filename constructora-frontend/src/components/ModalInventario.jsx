@@ -1,15 +1,15 @@
 import { useState, useEffect } from "react";
+import { toast } from "sonner";
 
 export default function ModalInventario({ obra, onClose }) {
   const [inventario, setInventario] = useState([]);
   const [catalogo, setCatalogo] = useState([]);
   const [form, setForm] = useState({ id_material: "", cantidad: "" });
   const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState(null);
 
   useEffect(() => {
     if (!obra || !obra.id_obra) {
-      setError("No se recibió una obra válida.");
+      toast.error("No se recibió una obra válida.");
       setCargando(false);
       return;
     }
@@ -37,9 +37,8 @@ export default function ModalInventario({ obra, onClose }) {
 
       setInventario(Array.isArray(datosInventario) ? datosInventario : []);
       setCatalogo(Array.isArray(datosCatalogo) ? datosCatalogo : []);
-      setError(null);
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     } finally {
       setCargando(false);
     }
@@ -47,7 +46,10 @@ export default function ModalInventario({ obra, onClose }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.id_material || !form.cantidad) return;
+    if (!form.id_material || !form.cantidad) {
+      toast.warning("Seleccioná un material e ingresá la cantidad.");
+      return;
+    }
 
     const token = localStorage.getItem("token");
     try {
@@ -66,16 +68,19 @@ export default function ModalInventario({ obra, onClose }) {
         },
       );
 
-      if (!respuesta.ok) throw new Error("Error al agregar el material");
+      if (!respuesta.ok) {
+        const datos = await respuesta.json().catch(() => ({}));
+        throw new Error(datos.error || "Error al agregar el material");
+      }
 
+      toast.success("Material registrado en el inventario");
       setForm({ id_material: "", cantidad: "" });
       cargarDatos();
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     }
   };
 
-  // --- NUEVA FUNCIÓN PARA ELIMINAR ---
   const eliminarMaterial = async (id_material) => {
     if (
       !window.confirm(
@@ -96,9 +101,10 @@ export default function ModalInventario({ obra, onClose }) {
 
       if (!respuesta.ok) throw new Error("Error al eliminar el material");
 
-      cargarDatos(); // Recargar la tabla automáticamente
+      toast.success("Material quitado de la obra");
+      cargarDatos();
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     }
   };
 
@@ -106,12 +112,6 @@ export default function ModalInventario({ obra, onClose }) {
     <div style={styles.modalOverlay}>
       <div style={styles.modalContent}>
         <h2>Inventario: {obra?.nombre || "Obra"}</h2>
-
-        {error && (
-          <div style={styles.errorBox}>
-            <strong>Error:</strong> {error}
-          </div>
-        )}
 
         <form onSubmit={handleSubmit} style={styles.formContainer}>
           <select
@@ -133,7 +133,7 @@ export default function ModalInventario({ obra, onClose }) {
             placeholder="Cant."
             value={form.cantidad}
             onChange={(e) => setForm({ ...form, cantidad: e.target.value })}
-            style={{ ...styles.input, width: "80px" }}
+            style={{ ...styles.input, flex: "0 0 90px" }}
             min="0.1"
             step="0.1"
             required
@@ -160,7 +160,6 @@ export default function ModalInventario({ obra, onClose }) {
               <tbody>
                 {inventario.length > 0 ? (
                   inventario.map((item) => (
-                    // Importante: usamos item.id_material extraído del JOIN en el backend
                     <tr key={item.id_inventario}>
                       <td style={styles.td}>{item.nombre}</td>
                       <td style={styles.td}>{item.cantidad_disponible}</td>
@@ -216,18 +215,25 @@ const styles = {
     backgroundColor: "white",
     padding: "20px",
     borderRadius: "10px",
-    width: "500px",
+    width: "90%",
+    maxWidth: "520px",
     boxShadow: "0 5px 15px rgba(0,0,0,0.3)",
     maxHeight: "90vh",
     display: "flex",
     flexDirection: "column",
   },
-  formContainer: { display: "flex", gap: "10px", marginBottom: "20px" },
+  formContainer: {
+    display: "flex",
+    gap: "10px",
+    marginBottom: "20px",
+    flexWrap: "wrap",
+  },
   input: {
     padding: "8px",
     borderRadius: "5px",
     border: "1px solid #ccc",
     flex: 1,
+    minWidth: "150px",
   },
   btnAgregar: {
     backgroundColor: "#2563eb",
@@ -252,13 +258,6 @@ const styles = {
     borderBottom: "1px solid #e2e8f0",
   },
   td: { padding: "10px", borderBottom: "1px solid #e2e8f0" },
-  errorBox: {
-    color: "#721c24",
-    backgroundColor: "#f8d7da",
-    padding: "10px",
-    borderRadius: "5px",
-    marginBottom: "15px",
-  },
   btnCerrar: {
     marginTop: "20px",
     padding: "10px",

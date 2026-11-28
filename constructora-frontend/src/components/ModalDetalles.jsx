@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { toast } from "sonner";
 
 export default function ModalDetalles({ obra, onClose, onObraActualizada }) {
-  // Función para que el input type="date" lea la fecha de MySQL (YYYY-MM-DD)
   const formatearFecha = (fechaOriginal) => {
     if (!fechaOriginal) return "";
     return new Date(fechaOriginal).toISOString().split("T")[0];
@@ -14,8 +14,6 @@ export default function ModalDetalles({ obra, onClose, onObraActualizada }) {
     fecha_fin_estimada: formatearFecha(obra?.fecha_fin_estimada),
     estado: obra?.estado || "Planificación",
   });
-
-  const [error, setError] = useState(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -34,12 +32,16 @@ export default function ModalDetalles({ obra, onClose, onObraActualizada }) {
         },
       );
 
-      if (!respuesta.ok) throw new Error("Error al actualizar la obra");
+      if (!respuesta.ok) {
+        const datos = await respuesta.json().catch(() => ({}));
+        throw new Error(datos.error || "Error al actualizar la obra");
+      }
 
-      onObraActualizada(); // Le avisa al Dashboard que recargue las obras
-      onClose(); // Cierra el modal
+      toast.success(`Obra "${form.nombre}" actualizada con éxito`);
+      onObraActualizada();
+      onClose();
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     }
   };
 
@@ -56,8 +58,6 @@ export default function ModalDetalles({ obra, onClose, onObraActualizada }) {
         >
           Detalles y Edición de Obra
         </h2>
-
-        {error && <div style={styles.errorBox}>{error}</div>}
 
         <form
           onSubmit={handleSubmit}
@@ -167,7 +167,8 @@ const styles = {
     backgroundColor: "white",
     padding: "25px",
     borderRadius: "10px",
-    width: "450px",
+    width: "90%",
+    maxWidth: "450px",
     boxShadow: "0 5px 15px rgba(0,0,0,0.3)",
   },
   inputGroup: { display: "flex", flexDirection: "column", gap: "5px" },
@@ -195,12 +196,5 @@ const styles = {
     borderRadius: "5px",
     cursor: "pointer",
     fontWeight: "bold",
-  },
-  errorBox: {
-    color: "#721c24",
-    backgroundColor: "#f8d7da",
-    padding: "10px",
-    borderRadius: "5px",
-    fontSize: "0.9rem",
   },
 };

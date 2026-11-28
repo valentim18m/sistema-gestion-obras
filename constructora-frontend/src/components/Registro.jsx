@@ -1,18 +1,15 @@
 import { useState } from "react";
+import { toast } from "sonner";
 
-export default function Registro({ onRegistroExitoso, irALogin }) {
+export default function Registro({ irALogin }) {
   const [formData, setFormData] = useState({
     nombre_completo: "",
     email: "",
     password: "",
   });
-  const [error, setError] = useState(null);
-  const [mensaje, setMensaje] = useState(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError(null);
-    setMensaje(null);
 
     try {
       const respuesta = await fetch("http://localhost:3000/registro", {
@@ -23,12 +20,14 @@ export default function Registro({ onRegistroExitoso, irALogin }) {
 
       const datos = await respuesta.json();
 
-      if (!respuesta.ok) throw new Error(datos.error);
+      if (!respuesta.ok) {
+        throw new Error(datos.error || "Error al registrar el usuario");
+      }
 
-      setMensaje("¡Registro exitoso! Ya puedes iniciar sesión.");
-      setTimeout(() => irALogin(), 2000); // Redirige al login tras 2 segundos
+      toast.success("¡Registro exitoso! Ya puedes iniciar sesión.");
+      setTimeout(() => irALogin(), 1500);
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     }
   };
 
@@ -47,8 +46,6 @@ export default function Registro({ onRegistroExitoso, irALogin }) {
       }}
     >
       <h2>Crear Cuenta</h2>
-      {error && <p style={{ color: "red" }}>{error}</p>}
-      {mensaje && <p style={{ color: "green" }}>{mensaje}</p>}
 
       <form
         onSubmit={handleSubmit}

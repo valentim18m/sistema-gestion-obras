@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 
 export default function ModalObra({ onClose, onObraCreada }) {
   const [form, setForm] = useState({
@@ -7,7 +8,6 @@ export default function ModalObra({ onClose, onObraCreada }) {
     fecha_inicio: "",
     fecha_fin_estimada: "",
   });
-  const [error, setError] = useState(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -23,12 +23,16 @@ export default function ModalObra({ onClose, onObraCreada }) {
         body: JSON.stringify(form),
       });
 
-      if (!respuesta.ok) throw new Error("Error al crear la obra");
+      if (!respuesta.ok) {
+        const datos = await respuesta.json().catch(() => ({}));
+        throw new Error(datos.error || "Error al crear la obra");
+      }
 
-      onObraCreada(); // Le avisa al Dashboard que recargue las tarjetas
-      onClose(); // Cierra el modal automáticamente
+      toast.success(`Obra "${form.nombre}" creada con éxito`);
+      onObraCreada();
+      onClose();
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     }
   };
 
@@ -45,8 +49,6 @@ export default function ModalObra({ onClose, onObraCreada }) {
         >
           Describir Nueva Obra
         </h2>
-
-        {error && <div style={styles.errorBox}>{error}</div>}
 
         <form
           onSubmit={handleSubmit}
@@ -144,7 +146,8 @@ const styles = {
     backgroundColor: "white",
     padding: "25px",
     borderRadius: "10px",
-    width: "450px",
+    width: "90%",
+    maxWidth: "450px",
     boxShadow: "0 5px 15px rgba(0,0,0,0.3)",
   },
   inputGroup: { display: "flex", flexDirection: "column", gap: "5px" },
@@ -172,12 +175,5 @@ const styles = {
     borderRadius: "5px",
     cursor: "pointer",
     fontWeight: "bold",
-  },
-  errorBox: {
-    color: "#721c24",
-    backgroundColor: "#f8d7da",
-    padding: "10px",
-    borderRadius: "5px",
-    fontSize: "0.9rem",
   },
 };
