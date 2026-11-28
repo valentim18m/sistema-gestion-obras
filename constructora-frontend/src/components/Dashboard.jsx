@@ -68,7 +68,30 @@ export default function Dashboard({ usuario, onLogout }) {
 
     return coincideBusqueda && coincideEstado;
   });
+  const eliminarObra = async (obra) => {
+    const confirmar = window.confirm(
+      `¿Seguro que querés eliminar la obra "${obra.nombre}"? Se borrará también su inventario y movimientos.`,
+    );
+    if (!confirmar) return;
 
+    const token = localStorage.getItem("token");
+    try {
+      const resp = await fetch(`http://localhost:3000/obras/${obra.id_obra}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (!resp.ok) {
+        const datos = await resp.json().catch(() => ({}));
+        throw new Error(datos.error || "No se pudo eliminar la obra");
+      }
+
+      toast.success(`Obra "${obra.nombre}" eliminada`);
+      cargarObras(); // o el nombre de tu función que recarga las obras y métricas
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
   return (
     <div className="dashboard-container">
       <header className="topbar">
@@ -200,6 +223,7 @@ export default function Dashboard({ usuario, onLogout }) {
                         display: "flex",
                         gap: "10px",
                         marginTop: "auto",
+                        flexWrap: "wrap",
                       }}
                     >
                       <button
@@ -214,6 +238,23 @@ export default function Dashboard({ usuario, onLogout }) {
                       >
                         Inventario
                       </button>
+                      {rolUsuario === 1 && (
+                        <button
+                          onClick={() => eliminarObra(obra)}
+                          style={{
+                            backgroundColor: "#fef2f2",
+                            color: "#ef4444",
+                            border: "1px solid #fecaca",
+                            padding: "10px 14px",
+                            borderRadius: "8px",
+                            cursor: "pointer",
+                            fontWeight: 600,
+                            fontSize: "0.85rem",
+                          }}
+                        >
+                          🗑️ Eliminar
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))

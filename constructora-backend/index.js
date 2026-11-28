@@ -308,6 +308,69 @@ app.put("/obras/:id", verificarToken, (req, res) => {
     },
   );
 });
+app.delete("/obras/:id", verificarToken, esAdmin, (req, res) => {
+  const id_obra = req.params.id;
+
+  // 1. Limpiamos registros hijos para evitar errores de clave foránea
+  const delDetalles = `
+    DELETE dm FROM detalle_movimientos dm
+    JOIN movimientos m ON dm.id_movimiento = m.id_movimiento
+    WHERE m.id_obra = ?
+  `;
+
+  conexion.query(delDetalles, [id_obra], (err1) => {
+    if (err1)
+      return res
+        .status(500)
+        .json({ error: "Error limpiando detalles de movimientos" });
+
+    conexion.query(
+      "DELETE FROM movimientos WHERE id_obra = ?",
+      [id_obra],
+      (err2) => {
+        if (err2)
+          return res.status(500).json({ error: "Error limpiando movimientos" });
+
+        conexion.query(
+          "DELETE FROM inventario_obra WHERE id_obra = ?",
+          [id_obra],
+          (err3) => {
+            if (err3)
+              return res
+                .status(500)
+                .json({ error: "Error limpiando inventario" });
+
+            // 2. Ahora sí eliminamos la obra
+            conexion.query(
+              "DELETE FROM obras WHERE id_obra = ?",
+              [id_obra],
+              (err4, result) => {
+                if (err4)
+                  return res
+                    .status(500)
+                    .json({ error: "Error al eliminar la obra" });
+
+                if (result.affectedRows === 0) {
+                  return res.status(404).json({ error: "Obra no encontrada" });
+                }
+
+                registrarEnBitacora(
+                  req.usuario.id,
+                  "ELIMINAR",
+                  `Eliminó la obra #${id_obra} y sus registros asociados`,
+                );
+
+                res
+                  .status(200)
+                  .json({ mensaje: "Obra eliminada correctamente" });
+              },
+            );
+          },
+        );
+      },
+    );
+  });
+});
 
 // ==========================================
 // RUTAS DE GESTIÓN DE USUARIOS (PANEL ADMIN)

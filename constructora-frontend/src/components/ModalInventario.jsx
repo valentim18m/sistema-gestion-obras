@@ -4,7 +4,11 @@ import { toast } from "sonner";
 export default function ModalInventario({ obra, onClose }) {
   const [inventario, setInventario] = useState([]);
   const [catalogo, setCatalogo] = useState([]);
-  const [form, setForm] = useState({ id_material: "", cantidad: "" });
+  const [form, setForm] = useState({
+    id_material: "",
+    cantidad: "",
+    tipo: "INGRESO",
+  });
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
@@ -51,6 +55,29 @@ export default function ModalInventario({ obra, onClose }) {
       return;
     }
 
+    const cantidadNum = parseFloat(form.cantidad);
+
+    // Si es EGRESO, validamos que haya stock suficiente en la obra
+    if (form.tipo === "EGRESO") {
+      const itemActual = inventario.find(
+        (i) => i.id_material === parseInt(form.id_material),
+      );
+      const disponible = itemActual
+        ? parseFloat(itemActual.cantidad_disponible)
+        : 0;
+
+      if (cantidadNum > disponible) {
+        toast.error(
+          `Stock insuficiente. Solo hay ${disponible} disponibles en esta obra.`,
+        );
+        return;
+      }
+    }
+
+    // Enviamos positivo si es INGRESO, negativo si es EGRESO
+    const cantidadFinal =
+      form.tipo === "EGRESO" ? -Math.abs(cantidadNum) : Math.abs(cantidadNum);
+
     const token = localStorage.getItem("token");
     try {
       const respuesta = await fetch(
@@ -63,18 +90,22 @@ export default function ModalInventario({ obra, onClose }) {
           },
           body: JSON.stringify({
             id_material: parseInt(form.id_material),
-            cantidad: parseFloat(form.cantidad),
+            cantidad: cantidadFinal,
           }),
         },
       );
 
       if (!respuesta.ok) {
         const datos = await respuesta.json().catch(() => ({}));
-        throw new Error(datos.error || "Error al agregar el material");
+        throw new Error(datos.error || "Error al registrar el movimiento");
       }
 
-      toast.success("Material registrado en el inventario");
-      setForm({ id_material: "", cantidad: "" });
+      toast.success(
+        form.tipo === "EGRESO"
+          ? "Egreso registrado correctamente"
+          : "Ingreso registrado en el inventario",
+      );
+      setForm({ id_material: "", cantidad: "", tipo: "INGRESO" });
       cargarDatos();
     } catch (err) {
       toast.error(err.message);
@@ -115,6 +146,15 @@ export default function ModalInventario({ obra, onClose }) {
 
         <form onSubmit={handleSubmit} style={styles.formContainer}>
           <select
+            value={form.tipo}
+            onChange={(e) => setForm({ ...form, tipo: e.target.value })}
+            style={{ ...styles.input, flex: "0 0 120px", fontWeight: "bold" }}
+          >
+            <option value="INGRESO">➕ Ingreso</option>
+            <option value="EGRESO">➖ Egreso</option>
+          </select>
+
+          <select
             value={form.id_material}
             onChange={(e) => setForm({ ...form, id_material: e.target.value })}
             style={styles.input}
@@ -133,14 +173,20 @@ export default function ModalInventario({ obra, onClose }) {
             placeholder="Cant."
             value={form.cantidad}
             onChange={(e) => setForm({ ...form, cantidad: e.target.value })}
-            style={{ ...styles.input, flex: "0 0 90px" }}
+            style={{ ...styles.input, flex: "0 0 85px" }}
             min="0.1"
             step="0.1"
             required
           />
 
-          <button type="submit" style={styles.btnAgregar}>
-            Añadir
+          <button
+            type="submit"
+            style={{
+              ...styles.btnAgregar,
+              backgroundColor: form.tipo === "EGRESO" ? "#ef4444" : "#2563eb",
+            }}
+          >
+            {form.tipo === "EGRESO" ? "Retirar" : "Añadir"}
           </button>
         </form>
 
@@ -216,7 +262,7 @@ const styles = {
     padding: "20px",
     borderRadius: "10px",
     width: "90%",
-    maxWidth: "520px",
+    maxWidth: "560px",
     boxShadow: "0 5px 15px rgba(0,0,0,0.3)",
     maxHeight: "90vh",
     display: "flex",
@@ -233,10 +279,9 @@ const styles = {
     borderRadius: "5px",
     border: "1px solid #ccc",
     flex: 1,
-    minWidth: "150px",
+    minWidth: "140px",
   },
   btnAgregar: {
-    backgroundColor: "#2563eb",
     color: "white",
     border: "none",
     padding: "8px 15px",
